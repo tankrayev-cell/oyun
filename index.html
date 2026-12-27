@@ -1,0 +1,88 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Yılbaşı Koşusu</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>body{margin:0;background:#0b1020;display:grid;place-items:center;height:100vh;touch-action:none;user-select:none}canvas{width:100vw;max-width:800px}</style>
+<canvas id="c" width="640" height="360"></canvas>
+<script>
+const x=c.getContext('2d'), YER=290, X=90;
+// Haftanin parkuru herkes icin aynidir (adil yarisma)
+const hafta=Math.floor((Date.now()-116*36e5)/(7*864e5));
+const tg=window.Telegram&&Telegram.WebApp.platform!=='unknown'?Telegram.WebApp:null;
+if(tg){tg.ready();tg.expand()}
+let tohum,oyun=false,bitti=false,y,vy,zipla,engel,sonraki,mesafe,skor,once;
+const rnd=()=>(tohum=(tohum*48271)%2147483647)/2147483647;
+function basla(){tohum=hafta*9973%2147483647;y=YER;vy=0;zipla=0;engel=[];sonraki=500;mesafe=0;skor=0;oyun=true;bitti=false;once=0;}
+function bas(){ if(tg&&bitti)return; if(!oyun){basla();return} if(zipla<2){vy=zipla?-600:-720;zipla++} }
+addEventListener('pointerdown',bas);
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)bas()}});
+function uret(hiz){
+  const t=Math.floor(rnd()*(mesafe>1200?5:3)), e={x:660};
+  if(t===0)Object.assign(e,{tip:'diken',w:50+rnd()*30,h:36,alt:0});
+  if(t===1)Object.assign(e,{tip:'blok',w:34,h:70+rnd()*20,alt:0});
+  if(t===2)Object.assign(e,{tip:'cukur',w:hiz*(.3+rnd()*.15),h:0,alt:0});
+  if(t===3)Object.assign(e,{tip:'drone',w:44,h:30,alt:60});      // ziplama, altindan gec
+  if(t===4)Object.assign(e,{tip:'testere',w:44,h:44,alt:0});
+  engel.push(e); sonraki=hiz*(.66+rnd()*.28)+e.w;
+}
+function adim(dt){
+  const hiz=Math.min(950,460+mesafe/16);
+  mesafe+=hiz*dt; skor=Math.floor(mesafe/10); sonraki-=hiz*dt;
+  if(sonraki<=0)uret(hiz);
+  vy+=2200*dt; y+=vy*dt;
+  const cukurda=engel.some(e=>e.tip==='cukur'&&e.x<X+8&&e.x+e.w>X+26);
+  if(y>=YER&&!cukurda&&y<YER+20){y=YER;vy=0;zipla=0}
+  for(const e of engel){
+    e.x-=hiz*dt;
+    if(e.tip==='cukur')continue;
+    const ust=YER-e.alt-e.h, alt=YER-e.alt;
+    if(X+28>e.x+6&&X+6<e.x+e.w-6&&y>ust+5&&y-40<alt)son();
+  }
+  if(y>380)son();
+  engel=engel.filter(e=>e.x+e.w>-20);
+}
+function son(){ if(bitti)return; bitti=true;oyun=false; if(tg)setTimeout(()=>tg.sendData(JSON.stringify({puan:skor,hafta})),2000); }
+function kare(renk,a,b,w,h){x.fillStyle=renk;x.fillRect(a,b,w,h)}
+function aslan(py){
+  const d=Math.sin(performance.now()/90)*4, u=py-40;
+  // pelerin
+  x.fillStyle='#b91c1c';x.beginPath();x.moveTo(X+8,u+14);x.lineTo(X-42,u+8+d);x.lineTo(X-38,u+38-d);x.lineTo(X+8,u+36);x.fill();
+  x.strokeStyle='#fbbf24';x.lineWidth=2;x.stroke();
+  kare('#b45309',X,u,34,34);kare('#b45309',X-2,u-4,9,9);kare('#b45309',X+27,u-4,9,9); // yele ve kulaklar
+  kare('#fbbf24',X+7,u+6,27,24);                                  // yuz
+  kare('#000',X+15,u+12,4,5);kare('#000',X+27,u+12,4,5);          // gozler
+  kare('#fde68a',X+17,u+20,14,9);kare('#000',X+21,u+20,6,4);      // burun
+  x.fillStyle='#dc2626';x.beginPath();x.moveTo(X+2,u+1);x.quadraticCurveTo(X+14,u-28,X-8,u-14);x.lineTo(X+32,u+1);x.fill();
+  kare('#fff',X,u-2,34,7);x.fillStyle='#fff';x.beginPath();x.arc(X-8,u-13,5,0,7);x.fill();
+  kare('#d97706',X+4,u+32,9,8);kare('#d97706',X+22,u+32,9,8);     // patiler
+}
+function ciz(){
+  const g=x.createLinearGradient(0,0,0,YER);g.addColorStop(0,'#1e2a5a');g.addColorStop(1,'#8fa8d8');x.fillStyle=g;x.fillRect(0,0,640,360);
+  // iki katman agac (parallax)
+  for(const [renk,yavas,ara,boy] of [['#6f86b5',8,70,120],['#4f7486',3,110,170]]){
+    const kay=((mesafe||0)/yavas)%ara;
+    for(let i=0;i<12;i++){
+      const a=i*ara-kay, h=boy+((i+Math.floor((mesafe||0)/yavas/ara))%3)*22;
+      kare('#6b6f8a',a+18,YER-h*.35,10,h*.35);
+      x.fillStyle=renk;for(let k=0;k<3;k++){x.beginPath();x.moveTo(a-10+k*6,YER-h*.25-k*h*.22);x.lineTo(a+23,YER-h*.65-k*h*.22);x.lineTo(a+56-k*6,YER-h*.25-k*h*.22);x.fill();if(yavas===3)kare(['#fde047','#fca5a5','#93c5fd'][(i+k+Math.floor(performance.now()/500))%3],a+12+k*8,YER-h*.3-k*h*.22,5,5);x.fillStyle=renk}
+    }
+  }
+  kare('#dbeafe',0,YER,640,70);kare('#fff',0,YER,640,10);
+  x.fillStyle='#fef9c3';x.beginPath();x.arc(560,60,26,0,7);x.fill();
+  x.fillStyle='#fff';for(let i=0;i<60;i++){const t=performance.now()/1000;x.fillRect((i*137+Math.sin(t+i)*14+640)%640,(i*71+t*(22+i%4*9))%YER,3,3)}
+  for(const e of engel||[]){
+    const ust=YER-e.alt-e.h;
+    x.lineWidth=4;x.strokeStyle='#111';x.lineJoin='round';
+    const sekil=(renk,n)=>{x.fillStyle=renk;x.beginPath();n.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](a,b));x.closePath();x.fill();x.stroke()};
+    if(e.tip==='cukur'){kare('#111',e.x,YER,e.w,70);kare('#facc15',e.x-8,YER,8,14);kare('#facc15',e.x+e.w,YER,8,14)}
+    else if(e.tip==='diken'){for(let i=0;i<3;i++)sekil('#dc2626',[[e.x+i*e.w/3,YER],[e.x+(i+.5)*e.w/3,ust],[e.x+(i+1)*e.w/3,YER]])}
+    else if(e.tip==='testere'){const n=[];for(let i=0;i<20;i++){const a=i*Math.PI/10+performance.now()/90,u=i%2?14:23;n.push([e.x+22+Math.cos(a)*u,ust+22+Math.sin(a)*u])}sekil('#f43f5e',n);kare('#111',e.x+17,ust+17,10,10)}
+    else if(e.tip==='blok'){sekil('#15803d',[[e.x,YER],[e.x,ust],[e.x+e.w,ust],[e.x+e.w,YER]]);kare('#facc15',e.x+e.w/2-4,ust,8,e.h);kare('#facc15',e.x,ust+20,e.w,8);sekil('#facc15',[[e.x+e.w/2,ust],[e.x+4,ust-11],[e.x+10,ust]]);sekil('#facc15',[[e.x+e.w/2,ust],[e.x+e.w-4,ust-11],[e.x+e.w-10,ust]])}
+    else {sekil('#7e22ce',[[e.x,ust+15],[e.x+12,ust],[e.x+32,ust],[e.x+e.w,ust+15],[e.x+32,ust+30],[e.x+12,ust+30]]);kare('#fff',e.x+13,ust+11,18,8);kare('#111',e.x+18,ust+11,8,8)}
+  }
+  const py=y??YER;aslan(py);
+  x.fillStyle='#fff';x.font='bold 20px sans-serif';x.textAlign='left';x.fillText('Puan: '+(skor||0),16,30);
+  if(!oyun){x.fillStyle='#000a';x.fillRect(60,100,520,95);x.fillStyle='#fff';x.textAlign='center';x.font='bold 28px sans-serif';x.fillText(bitti?'Oyun bitti: '+skor+' puan':'Yılbaşı Koşusu',320,140);x.font='16px sans-serif';x.fillText('Dokun veya Boşluk: zıpla (havada bir kez daha). Mor drone: zıplama!',320,175)}
+}
+function dongu(t){ const dt=Math.min(.05,(t-(once||t))/1000);once=t; if(oyun)adim(dt); ciz(); requestAnimationFrame(dongu) }
+requestAnimationFrame(dongu);
+</script></html>
