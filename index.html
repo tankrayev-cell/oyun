@@ -5,6 +5,7 @@
 <canvas id="c" width="640" height="360"></canvas>
 <script>
 const x=c.getContext('2d'), YER=290, X=90;
+c.width=1280;c.height=720;x.scale(2,2);   // cizim 640x360 olcusunde, iki kat net
 // Haftanin parkuru herkes icin aynidir (adil yarisma)
 const buHafta=()=>Math.floor((Date.now()-116*36e5)/(7*864e5));
 let hafta=buHafta(), rekor=0, gonderildi=0, bitisZamani=0;
@@ -17,14 +18,14 @@ if(tg){
 let tohum,oyun=false,bitti=false,y,vy,zipla,engel,sonraki,mesafe,skor,once;
 const rnd=()=>(tohum=(tohum*48271)%2147483647)/2147483647;
 const sakin=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let parca=[],sarsinti=0,bolum=0,gecis=9;   // gecis: son arka plan degisiminden beri gecen saniye
+let parca=[],sarsinti=0,bolum=0,gecis=9,takla=0,hedef=0;   // takla: havadaki donus acisi. gecis: son arka plan degisiminden beri gecen saniye
 function sac(a,b,n,renkler,guc){for(let i=0;i<n;i++){const k=Math.random()*7,v=guc*(.3+Math.random());parca.push({x:a,y:b,vx:Math.cos(k)*v,vy:Math.sin(k)*v-guc*.4,o:1,r:renkler[i%renkler.length],b:3+Math.random()*5})}}
 function basla(){
   if(buHafta()!==hafta){hafta=buHafta();rekor=0}
   if(tg)tg.MainButton.hide();
-  parca=[];sarsinti=0;bolum=0;gecis=9;
+  parca=[];sarsinti=0;bolum=0;gecis=9;takla=hedef=0;
   tohum=hafta*9973%2147483647;y=YER;vy=0;zipla=0;engel=[];sonraki=500;mesafe=0;skor=0;oyun=true;bitti=false;once=0;}
-function bas(){ if(!oyun){if(performance.now()-bitisZamani>600)basla();return} if(zipla<2){vy=zipla?-600:-720;sac(X+16,y,zipla?14:7,zipla?['#fde047','#fb923c']:['#fff'],zipla?170:90);zipla++} }
+function bas(){ if(!oyun){if(performance.now()-bitisZamani>600)basla();return} if(zipla<2){vy=zipla?-600:-720;hedef+=Math.PI*2;sac(X+16,y,zipla?14:7,zipla?['#fde047','#fb923c']:['#fff'],zipla?170:90);zipla++} }
 addEventListener('pointerdown',bas);
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)bas()}});
 function uret(hiz){
@@ -44,7 +45,9 @@ function adim(dt){
   if(sonraki<=0)uret(hiz);
   vy+=2200*dt; y+=vy*dt;
   const cukurda=engel.some(e=>e.tip==='cukur'&&e.x<X+8&&e.x+e.w>X+26);
-  if(y>=YER&&!cukurda&&y<YER+20){y=YER;vy=0;zipla=0}
+  if(y>=YER&&!cukurda&&y<YER+20){if(zipla)sac(X+14,YER,9,['#fff','#e2e8f0'],110);y=YER;vy=0;zipla=0;takla=hedef=0}
+  if(takla<hedef)takla=Math.min(hedef,takla+(hedef-takla>6.4?21:13)*dt);
+  if(!zipla&&!cukurda&&Math.random()<dt*14)parca.push({x:X+4,y:YER-2,vx:-140-Math.random()*90,vy:-40-Math.random()*70,o:.6,r:'#fff',b:2+Math.random()*3});
   for(const e of engel){
     e.x-=hiz*dt;
     if(e.tip==='cukur')continue;
@@ -62,19 +65,75 @@ function son(){
 }
 let yeniRekor=false;
 function kare(renk,a,b,w,h){x.fillStyle=renk;x.fillRect(a,b,w,h)}
-function aslan(py){
-  const d=Math.sin(performance.now()/90)*4, u=py-40;
-  // pelerin
-  x.fillStyle='#b91c1c';x.beginPath();x.moveTo(X+8,u+14);x.lineTo(X-42,u+8+d);x.lineTo(X-38,u+38-d);x.lineTo(X+8,u+36);x.fill();
-  x.strokeStyle='#fbbf24';x.lineWidth=2;x.stroke();
-  kare('#b45309',X,u,34,34);kare('#b45309',X-2,u-4,9,9);kare('#b45309',X+27,u-4,9,9); // yele ve kulaklar
-  kare('#fbbf24',X+7,u+6,27,24);                                  // yuz
-  kare('#000',X+15,u+12,4,5);kare('#000',X+27,u+12,4,5);          // gozler
-  kare('#fde68a',X+17,u+20,14,9);kare('#000',X+21,u+20,6,4);      // burun
-  x.fillStyle='#dc2626';x.beginPath();x.moveTo(X+2,u+1);x.quadraticCurveTo(X+14,u-28,X-8,u-14);x.lineTo(X+32,u+1);x.fill();
-  kare('#fff',X,u-2,34,7);x.fillStyle='#fff';x.beginPath();x.arc(X-8,u-13,5,0,7);x.fill();
-  kare('#d97706',X+4,u+32,9,8);kare('#d97706',X+22,u+32,9,8);     // patiler
+// Noel aslani: 100 birim boyunda cizilir, .6 ile kuculur. (0,0) ayak hizasi, saga bakar
+const KOYU='#3a140a';
+function uzuv(n,w,renk){   // koyu konturlu, yuvarlak uclu kol/bacak
+  x.lineCap=x.lineJoin='round';
+  for(const [r,k] of [[KOYU,w+4],[renk,w]]){x.strokeStyle=r;x.lineWidth=k;x.beginPath();n.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](a,b));x.stroke()}
 }
+function leke(renk,ciz,kontur=2.5){x.beginPath();ciz();x.fillStyle=renk;if(kontur){x.strokeStyle=KOYU;x.lineWidth=kontur*2;x.lineJoin='round';x.stroke()}x.fill()}
+function eklem(a,b,u1,a1,u2,a2){const d=[a+Math.sin(a1)*u1,b+Math.cos(a1)*u1];return [[a,b],d,[d[0]+Math.sin(a2)*u2,d[1]+Math.cos(a2)*u2]]}
+function aslan(py){
+  const s=performance.now()/1000, f=(mesafe||0)/30, havada=py<YER-1||zipla>0, kosu=!havada&&(mesafe||0)>0;
+  const top=havada?Math.sin((takla%(Math.PI*2))/2):0;      // takla ortasinda dizler toplanir
+  const bacak=k=>{
+    let u,d;
+    if(kosu){u=.2+.95*Math.sin(f+k);d=.2+1.55*Math.max(0,Math.cos(f+k))}
+    else if(havada){u=(k?-.45:.9)*(1-top)+1.75*top;d=(k?.7:.9)*(1-top)+2.2*top}
+    else {u=k?-.16:.2;d=.06}
+    return [eklem(0,0,18,u,17,u-d),u-d];
+  };
+  const [on,onA]=bacak(0),[arka2,arkaA]=bacak(Math.PI);
+  // en alttaki ayak yere bassin
+  const kalca=kosu||!havada?-Math.max(on[2][1],arka2[2][1])-5:-38;
+  if(py<=YER){x.fillStyle='#0003';x.beginPath();x.ellipse(X+15,YER+5,Math.max(6,22-(YER-py)/12),4,0,0,7);x.fill()}
+  x.save();x.translate(X+15,py);x.scale(.57,.57);
+  if(takla){x.translate(0,-50);x.rotate(takla);x.translate(0,50)}
+  x.translate(0,kalca);x.rotate(kosu?.13:0);
+  const cizBacak=([n,a],pant)=>{
+    uzuv(n,11,pant);
+    const [bx,by]=n[2];x.save();x.translate(bx,by);x.rotate(-a);   // cizme
+    leke('#6b3f1f',()=>{x.moveTo(-6,-9);x.lineTo(6,-9);x.lineTo(6,-3);x.quadraticCurveTo(16,-3,16,5);x.lineTo(-6,5);x.closePath()},1.5);
+    leke('#fff',()=>x.roundRect(-8,-13,16,6,3),1.5);x.restore();
+  };
+  const kolA=k=>kosu?-1.05*Math.sin(f+k):havada?(k?-1.6:1.9)*(1-top)+1.2*top:(k?-.25:.2)+Math.sin(s*2)*.04;
+  const cizKol=(k,renk)=>{
+    const a=kolA(k),n=eklem(k?3:-3,-27,13,a,12,a+(kosu?1.45:havada?.7:.5));
+    uzuv(n,9,renk);const [bx,by]=n[2];
+    leke('#fff',()=>x.arc(n[1][0]*.3+bx*.7,n[1][1]*.3+by*.7,6,0,7),1.5);leke('#e08a1e',()=>x.arc(bx,by,5.5,0,7),1.5);
+  };
+  const d=Math.sin(s*11)*(kosu||havada?5:1.5), geri=kosu||havada?1:.35;
+  // kuyruk ve pelerin
+  uzuv([[-8,0],[-22,5+d*.4],[-34,1+d],[-41,-8+d*1.4]],4.5,'#f5a524');leke('#9a3412',()=>x.ellipse(-44,-13+d*1.5,6.5,9,-.5,0,7),2);
+  leke('#991b1b',()=>{x.moveTo(2,-34);x.quadraticCurveTo(-24*geri,-38+d,-20-40*geri,-24+d*1.6);x.lineTo(-16-34*geri,-2+d-6*geri);x.quadraticCurveTo(-26*geri,-4-d,-4,2);x.closePath()});
+  x.strokeStyle='#fbbf24';x.lineWidth=3.5;x.beginPath();x.moveTo(-20-40*geri,-24+d*1.6);x.lineTo(-16-34*geri,-2+d-6*geri);x.stroke();
+  cizKol(Math.PI,'#a51d1d');cizBacak([arka2,arkaA],'#a51d1d');cizBacak([on,onA],'#dc2626');
+  // kaban, kurk, kemer
+  leke('#dc2626',()=>{x.moveTo(-10,-34);x.quadraticCurveTo(14,-40,14,-18);x.lineTo(15,4);x.lineTo(-14,4);x.quadraticCurveTo(-15,-20,-10,-34)});
+  leke('#fff',()=>x.roundRect(-16,1,33,7,3.5),1.5);kareY('#fff',5,-32,5,32);
+  kareY('#1f1720',-14,-11,29,7);kareY('#fbbf24',3,-13,10,11);kareY('#1f1720',6,-10,4,5);
+  x.save();x.translate(4,-40);x.scale(1.2,1.2);x.translate(-4,43);   // bas buyuk
+  // yele: iki kat sivri tutam
+  const yele=(renk,R,n,k)=>leke(renk,()=>{for(let i=0;i<n*2;i++){const a=i*Math.PI/n+k,q=i%2?R*.8:R+Math.sin(s*9+i)*(kosu?1.3:.4);x[i?'lineTo':'moveTo'](3+Math.cos(a)*q,-47+Math.sin(a)*q)}x.closePath()});
+  yele('#9a3412',29,13,.1);yele('#ea7a17',24,12,.3);
+  leke('#f5a524',()=>x.arc(-10,-57,6.5,0,7),2);leke('#fcd9a0',()=>x.arc(-10,-56.5,3,0,7),0);   // kulak
+  // yuz ve burun
+  leke('#f5a524',()=>x.ellipse(8,-48,13.5,13,0,0,7),2);
+  leke('#fff',()=>{x.moveTo(6,-39);x.quadraticCurveTo(7,-27,16,-24+d*.3);x.quadraticCurveTo(24,-29,24,-39);x.quadraticCurveTo(14,-35,6,-39)},2); // sakal
+  leke('#fde7bd',()=>x.ellipse(19,-42.5,9,6.5,0,0,7),1.5);leke('#3a140a',()=>x.ellipse(25.5,-46.5,4,3,0,0,7),0);
+  x.strokeStyle=KOYU;x.lineWidth=2;x.beginPath();x.moveTo(23,-43);x.quadraticCurveTo(20,-37,12,-39.5);x.stroke();
+  // gunes gozlugu
+  leke('#0b0b14',()=>{x.moveTo(5,-56);x.lineTo(23,-56);x.lineTo(21,-49);x.quadraticCurveTo(14,-45,7,-49);x.closePath()},1);
+  kareY('#0b0b14',-6,-55,12,2.5);kareY('#7dd3fc',9,-54.5,6,2);
+  // sapka: ucu geriye savrulur
+  leke('#dc2626',()=>{x.moveTo(-7,-61);x.quadraticCurveTo(-2,-76,-20-6*geri,-68+d*.6);x.quadraticCurveTo(4,-84,19,-60);x.closePath()});
+  leke('#fff',()=>x.arc(-23-6*geri,-66+d*.8,5.5,0,7),2);
+  x.save();x.translate(5,-60);x.rotate(.06);leke('#fff',()=>x.roundRect(-14,-4,31,7,3.5),2);x.restore();
+  x.restore();
+  cizKol(0,'#ef4444');
+  x.restore();
+}
+const kareY=kare;
 // Her 1000 puanda siradaki tema gelir, sonuncudan sonra basa doner
 const TEMA=[
   {ad:'Karlı Orman',gok:['#1e2a5a','#8fa8d8'],zemin:['#fff','#dbeafe'],hava:'kar'},
